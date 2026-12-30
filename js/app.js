@@ -14,15 +14,20 @@ const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* trình duyệt chặn lưu thì bỏ qua */ } };
 
 let DB = {}, UI = {}, SO = {}, problems = [];
-const st = { lang: 'vi', page: 'home', layer: 0, step: 0, file: 0, q: '', cat: '', box: {} };
+const st = { lang: 'vi', page: 'home', layer: 0, step: 0, file: 0, part: 0, q: '', cat: '', box: {} };
 
 /* ---------- đọc bảng ---------- */
 const CAN_CO = {
   'Giao diện': ['Mã', 'Việt', 'Anh', 'Trung'], 'Kết cấu': ['Thuật ngữ', 'Tên', 'Features', 'Materials', 'Vị trí ngang', 'Vị trí dọc'],
   'Nhóm sản phẩm': ['Mã nhóm', 'Tên', 'Ghi chú'], 'Sản phẩm': ['Mã nhóm', 'Thuật ngữ', 'Tên', 'Hình'],
-  'Đường đi mã hàng': ['Tên', 'Giải thích', 'File hoặc hệ thống'], 'Từ cần biết': ['Nhóm', 'Từ', 'Tên đầy đủ', 'Giải thích', 'Ví dụ'],
+  'Đường đi mã hàng': ['Tên', 'Giải thích', 'File hoặc hệ thống'], 'Hệ thống con': ['Tên tắt', 'Tên đầy đủ', 'Dùng để làm gì'], 'Mã nối': ['Mã', 'Là gì', 'Tìm được gì'], 'Tra hệ thống': ['Giai đoạn', 'Cần tìm gì', 'Hệ thống', 'Mục', 'Thông tin có trong đó'],
+  'Từ cần biết': ['Nhóm', 'Từ', 'Tên đầy đủ', 'Giải thích', 'Ví dụ'],
   'Quy trình': ['Giai đoạn', 'Thuật ngữ', 'Tên', 'Việc diễn ra', 'Vai trò', 'Lưu ý', 'File dùng (số)'], 'Cổng duyệt': ['Tên', 'Hồ sơ', 'Người duyệt cuối'],
-  'File dữ liệu': ['Số', 'Tên file', 'Tên', 'Câu hỏi', 'Trong file có gì', 'Cách đọc', 'Dùng khi nào'], 'Kích thước': ['Ký hiệu', 'Số ví dụ (inch)', 'Màu', 'Tên'],
+  'File dữ liệu': ['Số', 'Tên file', 'Tên', 'Câu hỏi', 'Trong file có gì', 'Cách đọc', 'Dùng khi nào', 'Dẫn vào trang chi tiết'],
+  'Chi tiết phần': ['File', 'Số', 'Tên', 'Giới thiệu'], 'Chi tiết nội dung': ['File', 'Phần', 'Nhóm', 'Thuật ngữ', 'Tên', 'Giải thích', 'Hình'], 'Chi tiết ví dụ': ['File', 'Phần', 'Đặt ở', 'Tên bảng', 'Bảng'],
+  'Guideline cỡ dây': ['Gauge', 'Inch', 'mm', 'Loại', 'Dùng cho'], 'Guideline làm sạch': ['Mã', 'Nước', 'Dung môi', 'Cách làm'],
+  'Kích thước': ['Ký hiệu', 'Số ví dụ (inch)', 'Màu', 'Tên'],
+  'Compliance': ['Nhóm', 'Thuật ngữ', 'Tên', 'Giải thích'], 'Số phải khớp': ['Số liệu', 'Sản phẩm thật', 'File'],
   'Tiêu chuẩn test': ['Nhóm', 'Tiêu chuẩn', 'Kiểm tra gì'], 'Vận chuyển': ['Tên', 'Giải thích'], 'Container': ['Thông số', '40HC', '40 thường'],
   'Số để tính': ['Mã', 'Giá trị'], 'Thuật ngữ': ['Nhóm', 'English', '中文', 'Pinyin', 'Tiếng Việt']
 };
@@ -70,6 +75,8 @@ const raw = (k, v) => {
 };
 const t = (k, v) => br(raw(k, v));
 const sub = (term, name) => (st.lang === 'en' || name.includes(term) ? '' : esc(term));
+/* tên gốc (tên cột, tên nút) luôn hiện, trừ khi trùng với tên đang đọc hoặc chỉ là số thứ tự */
+const goc = (term, name) => (/^\d$/.test(term) || fold(name).includes(fold(term)) ? '' : esc(term));
 const groupBy = (rows, col) => { const m = new Map(); rows.forEach((r) => { const k = get(r, col); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return [...m]; };
 
 /* ---------- các trang ---------- */
@@ -97,7 +104,12 @@ const VIEW = {
   system() {
     return `<main class="wrap">${head('oTitle', 'oLead')}
       <ol class="grid g200 life">${DB['Đường đi mã hàng'].map((r, i) => `<li class="${i < 2 ? '' : i === 2 ? 'mid' : 'warm'}"><span class="n">${i + 1}</span><h2>${esc(get(r, 'Tên'))}</h2><p>${br(get(r, 'Giải thích'))}</p><p class="b">${esc(get(r, 'File hoặc hệ thống'))}</p></li>`).join('')}</ol>
-      <section class="dark grid g260"><div><h2>Coaster Center</h2><p>${t('ccWhat')}</p></div><div><h3>${t('ccUseT')}</h3><p>${t('ccUse')}</p></div><div><h3>${t('ccChkT')}</h3><p>${t('ccChk')}</p></div></section>
+      <section class="dark center"><div class="grid g300"><div><h2>Coaster Center</h2><p>${t('ccWhat')}</p></div><div><h3>${t('ccUseT')}</h3><p>${t('ccUse')}</p></div></div>
+        <h3>${t('subT')}</h3><div class="grid g250">${DB['Hệ thống con'].map((r) => `<div class="sub"><b>${esc(get(r, 'Tên tắt'))}</b><small>${esc(get(r, 'Tên đầy đủ'))}</small><p>${br(get(r, 'Dùng để làm gì'))}</p></div>`).join('')}</div></section>
+      ${h2('keyT', 'keyL')}
+      <div class="grid g250">${DB['Mã nối'].map((r) => `<div class="rule"><p class="sum">${esc(get(r, 'Mã'))}</p><p class="b">${esc(get(r, 'Là gì'))}</p><p>${br(get(r, 'Tìm được gì'))}</p></div>`).join('')}</div>
+      ${h2('findT', 'findL')}
+      ${groupBy(DB['Tra hệ thống'], 'Giai đoạn').map(([g, rows]) => `<h3 class="group">${esc(g)}</h3>${rows.map((r) => `<div class="look"><b>${esc(get(r, 'Cần tìm gì'))}</b><span class="where"><i>${esc(get(r, 'Hệ thống'))}</i> ${esc(get(r, 'Mục'))}</span><span>${br(get(r, 'Thông tin có trong đó'))}</span></div>`).join('')}`).join('')}
       ${h2('wTitle', 'wLead')}
       ${groupBy(DB['Từ cần biết'], 'Nhóm').map(([g, rows]) => `<h3 class="group">${esc(g)}</h3><div class="grid g250">${rows.map((r) => `<div class="rule"><h4>${esc(get(r, 'Từ'))} <small>${esc(get(r, 'Tên đầy đủ'))}</small></h4><p>${br(get(r, 'Giải thích'))}</p><p class="eg">${br(get(r, 'Ví dụ'))}</p></div>`).join('')}</div>`).join('')}</main>`;
   },
@@ -128,8 +140,26 @@ const VIEW = {
     return `<main class="wrap">${head('fTitle', 'fLead')}<div class="split"><div class="list">
       ${F.map((r, i) => `<button data-set="file:${i}" data-show="detail" aria-pressed="${r === f}"><span class="n">${esc(get(r, 'Số'))}</span><span><b>${esc(get(r, 'Tên'))}</b><small>${sub(get(r, 'Tên file'), get(r, 'Tên'))}</small></span></button>`).join('')}</div>
       ${f ? `<section class="file" id="detail" aria-live="polite"><h2>${esc(get(f, 'Tên'))}</h2><small>${sub(get(f, 'Tên file'), get(f, 'Tên'))}</small><p class="ask">${br(get(f, 'Câu hỏi'))}</p>
-        <h3>${t('inside')}</h3><ul>${get(f, 'Trong file có gì').split('\n').filter((x) => x.trim()).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h3>${t('howRead')}</h3><p>${br(get(f, 'Cách đọc'))}</p><h3>${t('when')}</h3><p>${br(get(f, 'Dùng khi nào'))}</p></section>` : ''}</div>
-      <p class="banner">${t('fKey')}</p></main>`;
+        <h3>${t('inside')}</h3><ul>${get(f, 'Trong file có gì').split('\n').filter((x) => x.trim()).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h3>${t('howRead')}</h3><p>${br(get(f, 'Cách đọc'))}</p><h3>${t('when')}</h3><p>${br(get(f, 'Dùng khi nào'))}</p>${coChiTiet(f) ? `<a class="btn more" href="#file-${esc(get(f, 'Số'))}">${t('dOpen')} →</a>` : ''}</section>` : ''}</div>
+      <p class="banner">${t('fKey')}</p>
+      ${h2('mTitle', 'mLead')}${bangHang([1, 2, 3].map((i) => t('mCol' + i)), DB['Số phải khớp'].map((r) => ['Số liệu', 'Sản phẩm thật', 'File'].map((c) => esc(get(r, c)))))}<p class="under">${t('mFix')}</p></main>`;
+  },
+
+  /* trang chi tiết của một file, địa chỉ #file-1 đến #file-8 */
+  detail() {
+    const F = DB['File dữ liệu'], f = F[st.file], n = get(f, 'Số'), cua = (r) => get(r, 'File') === n;
+    const P = DB['Chi tiết phần'].filter(cua), p = P[st.part] || P[0], so = get(p, 'Số'), i = P.indexOf(p), sau = F.slice(st.file + 1).find(coChiTiet);
+    const rows = DB['Chi tiết nội dung'].filter((r) => cua(r) && get(r, 'Phần') === so);
+    const bang = (dau) => DB['Chi tiết ví dụ'].filter((r) => cua(r) && get(r, 'Phần') === so && (norm(get(r, 'Đặt ở')) === 'đầu') === dau).map(vidu).join('');
+    const card = (r) => `<figure class="gcard">${get(r, 'Hình') ? pic(get(r, 'Hình'), '') : ''}<figcaption><b>${esc(get(r, 'Tên'))}</b><small>${goc(get(r, 'Thuật ngữ'), get(r, 'Tên'))}</small><p>${br(get(r, 'Giải thích'))}</p></figcaption></figure>`;
+    const step = (n, k) => (P[n] ? `<button class="btn line2" data-set="part:${n}" data-show="part" data-top="1">${t(k)}: ${esc(get(P[n], 'Tên'))}</button>` : '');
+    return `<main class="wrap"><a class="back" href="#files">← ${t('dBack')}</a><h1>${esc(n)}. ${esc(get(f, 'Tên'))}</h1><p class="soft fname">${sub(get(f, 'Tên file'), get(f, 'Tên'))}</p><p class="lead">${br(get(f, 'Dẫn vào trang chi tiết'))}</p>
+      <div class="grid g130 parts">${P.map((r, n) => `<button class="step" data-set="part:${n}" data-show="part" aria-pressed="${r === p}"><span class="n">${esc(get(r, 'Số'))}</span><b>${esc(get(r, 'Tên'))}</b></button>`).join('')}</div>
+      <section id="part"><h2>${esc(so)}. ${esc(get(p, 'Tên'))}</h2><p class="under lead2">${br(get(p, 'Giới thiệu'))}</p>
+        ${bang(true)}${groupBy(rows, 'Nhóm').map(([g, list]) => { const co = list.filter((r) => get(r, 'Hình')), kh = list.filter((r) => !get(r, 'Hình')); return `<h3 class="group">${esc(g)}</h3>${kh.map(dong).join('')}${co.length ? `<div class="gcards">${co.map(card).join('')}</div>` : ''}`; }).join('')}
+        ${bang(false)}
+        ${n !== '8' ? '' : so === '1' ? day('zigzag', 'dGauge1') : so === '2' ? day('pocket', 'dGauge2') : so === '7' ? sach() : ''}
+        <div class="pager">${step(i - 1, 'dPrev')}${step(i + 1, 'dNext') || (sau ? `<a class="btn line2 more-file" href="#file-${esc(get(sau, 'Số'))}">${t('dNextFile')}: ${esc(get(sau, 'Tên'))}</a>` : '')}</div></section></main>`;
   },
 
   specs() {
@@ -139,7 +169,9 @@ const VIEW = {
       ${h2('uTitle', 'uLead')}
       <div class="grid g300">${U.map((u) => `<section class="warm box"><h3>${t(`unit_${u[0]}_name`)}</h3><div class="pair"><label>${u[1]}<input type="number" min="0" step="any" data-unit="${u[0]}:a" value="${u[3]}"></label><span>=</span><label>${u[2]}<input type="number" min="0" step="any" data-unit="${u[0]}:b" value="${doi(u[0], 'a', u[3])}"></label></div><p><b>${t(`unit_${u[0]}_rule`)}</b><br>${t(`unit_${u[0]}_why`)}</p></section>`).join('')}</div>
       ${h2('tTitle')}
-      <div class="grid g280">${groupBy(DB['Tiêu chuẩn test'], 'Nhóm').map(([g, rows]) => `<section class="rule"><h3>${esc(g)}</h3>${rows.map((r) => `<p><b>${esc(get(r, 'Tiêu chuẩn'))}</b><br>${br(get(r, 'Kiểm tra gì'))}</p>`).join('')}</section>`).join('')}</div></main>`;
+      <div class="grid g280">${groupBy(DB['Tiêu chuẩn test'], 'Nhóm').map(([g, rows]) => `<section class="rule"><h3>${esc(g)}</h3>${rows.map((r) => `<p><b>${esc(get(r, 'Tiêu chuẩn'))}</b><br>${br(get(r, 'Kiểm tra gì'))}</p>`).join('')}</section>`).join('')}</div>
+      <section id="compliance">${h2('cmpTitle', 'cmpLead')}${groupBy(DB['Compliance'], 'Nhóm').map(([g, rows]) => `<h3 class="group">${esc(g)}</h3>${rows.map(dong).join('')}`).join('')}
+      <p class="banner">${t('cmpNote')}</p><p class="source">${t('cmpSrc')} <a href="https://www.federalregister.gov/documents/2021/04/09/2021-06977/standard-for-the-flammability-of-upholstered-furniture">16 CFR 1640</a>, <a href="https://www.law.cornell.edu/cfr/text/16/1303.2">16 CFR 1303</a>, <a href="https://www.epa.gov/node/155807">TSCA Title VI (EPA)</a>, <a href="https://www.morganlewis.com/ja/pubs/2024/11/new-york-and-california-bans-on-pfas-in-textiles-and-apparel-begin-january-1-2025">PFAS (Morgan Lewis)</a></p></section></main>`;
   },
 
   pack() {
@@ -161,6 +193,25 @@ const VIEW = {
       <div id="found">${found()}</div></main>`;
   }
 };
+
+const coChiTiet = (f) => DB['Chi tiết phần'].some((r) => get(r, 'File') === get(f, 'Số'));
+/* bảng ví dụ: mỗi dòng trong ô là một hàng, cột cách nhau bằng dấu | */
+function vidu(r) {
+  const [dau, ...hang] = get(r, 'Bảng').split('\n').filter((x) => x.trim()).map((x) => x.split('|').map((c) => esc(c.trim())));
+  return `<h3 class="group">${esc(get(r, 'Tên bảng'))}</h3>${bangHang(dau || [], hang)}`;
+}
+const dong = (r) => `<div class="gline"><span><b>${esc(get(r, 'Tên'))}</b><small>${goc(get(r, 'Thuật ngữ'), get(r, 'Tên'))}</small></span><span>${br(get(r, 'Giải thích'))}</span></div>`;
+function bangHang(dau, hang) {
+  return `<table class="vidu"><tr>${dau.map((c) => `<th>${c}</th>`).join('')}</tr>${hang.map((h) => `<tr>${h.map((c, k) => `<td data-ten="${dau[k] || ''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+/* bảng cỡ dây lò xo: nét vẽ dày theo số mm thật, mỗi mm là 5 px */
+function day(loai, k) {
+  return `<h3 class="group">${t(k)}</h3>${DB['Guideline cỡ dây'].filter((r) => norm(get(r, 'Loại')) === loai).map((r) => `<div class="wire"><b>${esc(get(r, 'Gauge'))} gauge</b><i style="height:${(parseFloat(get(r, 'mm')) || 1) * 5}px"></i><span>${esc(get(r, 'Inch'))} inch · ${esc(get(r, 'mm'))} mm</span><span>${esc(get(r, 'Dùng cho'))}</span></div>`).join('')}`;
+}
+function sach() {
+  const co = (v) => (v ? `<span class="${norm(v) === 'có' ? 'ok' : 'bad'} b">${t(norm(v) === 'có' ? 'dYes' : 'dNo')}</span>` : '–');
+  return `<h3 class="group">${t('dClean')}</h3><table class="clean"><tr><th>${t('dCode')}</th><th>${t('dWater')}</th><th>${t('dSolvent')}</th><th>${t('dHow')}</th></tr>${DB['Guideline làm sạch'].map((r) => `<tr><th>${esc(get(r, 'Mã'))}</th><td>${co(get(r, 'Nước'))}</td><td>${co(get(r, 'Dung môi'))}</td><td>${br(get(r, 'Cách làm'))}</td></tr>`).join('')}</table>`;
+}
 
 function found() {
   const q = fold(st.q.trim());
@@ -213,10 +264,10 @@ function calc() {
 /* ---------- vẽ trang và xử lý bấm ---------- */
 function draw() {
   document.documentElement.lang = st.lang === 'zh' ? 'zh-CN' : st.lang;
-  document.title = raw('brand') + (st.page === 'home' ? '' : ' | ' + raw('menu_' + st.page));
+  document.title = raw('brand') + (st.page === 'home' ? '' : ' | ' + (st.page === 'detail' ? get(DB['File dữ liệu'][st.file], 'Tên') : raw('menu_' + st.page)));
   $('brand').innerHTML = t('brand');
   $('nav').setAttribute('aria-label', raw('navLabel'));
-  $('nav').innerHTML = PAGES.map((p) => `<a href="#${p}" ${p === st.page ? 'aria-current="page"' : ''}>${t('menu_' + p)}</a>`).join('');
+  $('nav').innerHTML = PAGES.map((p) => `<a href="#${p}" ${p === (st.page === 'detail' ? 'files' : st.page) ? 'aria-current="page"' : ''}>${t('menu_' + p)}</a>`).join('');
   $('langs').innerHTML = LANGS.map((l) => `<button data-lang="${l[0]}" aria-pressed="${l[0] === st.lang}">${l[1]}</button>`).join('');
   $('foot').innerHTML = `<span>${t('foot')}</span><span>${t('upd')}</span>`;
   $('page').innerHTML = VIEW[st.page]() + report();
@@ -235,7 +286,11 @@ function redraw(btn) {
   if (same) same.focus({ preventScroll: true });
 }
 const reset = () => { st.box = { l: SO.vd_dai, w: SO.vd_rong, h: SO.vd_cao, g: SO.vd_nang }; };
-const fromHash = () => { const p = location.hash.slice(1); st.page = PAGES.includes(p) ? p : 'home'; };
+function moTrang(p) {
+  const m = /^file-(\d+)$/.exec(p), i = m ? DB['File dữ liệu'].findIndex((f) => get(f, 'Số') === m[1] && coChiTiet(f)) : -1;
+  if (i >= 0) { st.page = 'detail'; st.file = i; st.part = 0; } else st.page = m ? 'files' : PAGES.includes(p) ? p : 'home';
+}
+const fromHash = () => moTrang(location.hash.slice(1));
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -252,7 +307,7 @@ document.addEventListener('click', (e) => {
   if (d.act === 'reset') reset();
   redraw(b);
   /* trên điện thoại phần chi tiết nằm dưới danh sách nên cuộn tới đó */
-  if (d.show && innerWidth < 820) $(d.show).scrollIntoView({ block: 'start' });
+  if (d.show && (innerWidth < 820 || d.top)) $(d.show).scrollIntoView({ block: 'start' });
 });
 document.addEventListener('input', (e) => {
   const i = e.target, d = i.dataset;
@@ -265,11 +320,11 @@ addEventListener('hashchange', () => { fromHash(); draw(); scrollTo(0, 0); });
 (async () => {
   const want = new URLSearchParams(location.search).get('lang') || read('lang');
   if (LANGS.some((l) => l[0] === want)) st.lang = want;
-  fromHash();
   try {
     nap(await docExcel(FILE_DU_LIEU));
     if (!Object.keys(UI).length) throw new Error('KHONG_CO_GIAO_DIEN');
     reset();
+    fromHash();
     draw();
   } catch (err) {
     console.error(err);
